@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>2D Bike Racing Game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- Bootstrap -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<style>
+/* ==========================
+   GLOBAL STYLES
+========================== */
+body {
+    margin: 0;
+    background: #111;
+    overflow: hidden;
+    font-family: 'Segoe UI', sans-serif;
+}
+
+/* ==========================
+   GAME CONTAINER
+========================== */
+#game {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    height: 100vh;
+    margin: auto;
+    background: linear-gradient(#555, #222);
+    overflow: hidden;
+}
+
+/* ==========================
+   ROAD
+========================== */
+#road {
+    position: absolute;
+    width: 60%;
+    height: 200%;
+    left: 20%;
+    top: -100%;
+    background: repeating-linear-gradient(
+        #444 0px,
+        #444 40px,
+        #555 40px,
+        #555 80px
+    );
+    animation: roadMove 1s linear infinite;
+}
+
+@keyframes roadMove {
+    from { transform: translateY(0); }
+    to { transform: translateY(50%); }
+}
+
+/* ==========================
+   BIKE
+========================== */
+#bike {
+    position: absolute;
+    width: 40px;
+    height: 80px;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(#ff0000, #aa0000);
+    border-radius: 8px;
+    box-shadow: 0 0 10px red;
+}
+
+/* ==========================
+   OBSTACLES
+========================== */
+.obstacle {
+    position: absolute;
+    width: 45px;
+    height: 80px;
+    background: linear-gradient(#00aaff, #005577);
+    border-radius: 6px;
+    top: -100px;
+}
+
+/* ==========================
+   HUD
+========================== */
+#hud {
+    position: absolute;
+    top: 10px;
+    width: 100%;
+    color: white;
+    display: flex;
+    justify-content: space-around;
+    font-weight: bold;
+}
+
+/* ==========================
+   CONTROLS (MOBILE)
+========================== */
+#controls {
+    position: absolute;
+    bottom: 10px;
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 20px;
+}
+
+.control-btn {
+    width: 80px;
+    height: 80px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 50%;
+    text-align: center;
+    line-height: 80px;
+    font-size: 30px;
+    color: white;
+    user-select: none;
+}
+
+/* ==========================
+   GAME OVER
+========================== */
+#gameOver {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    display: none;
+    color: white;
+    text-align: center;
+    padding-top: 40%;
+}
+</style>
+</head>
+
+<body>
+
+<div id="game">
+    <div id="road"></div>
+
+    <div id="bike"></div>
+
+    <div id="hud">
+        <div>Speed: <span id="speed">60</span> km/h</div>
+        <div>Score: <span id="score">0</span></div>
+    </div>
+
+    <div id="controls">
+        <div class="control-btn" id="leftBtn">◀</div>
+        <div class="control-btn" id="rightBtn">▶</div>
+    </div>
+
+    <div id="gameOver">
+        <h1>Game Over</h1>
+        <p>Your Score: <span id="finalScore"></span></p>
+        <button class="btn btn-danger mt-3" onclick="location.reload()">Restart</button>
+    </div>
+</div>
+
+<!-- jQuery -->
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+<script>
+/* ==========================
+   GAME LOGIC
+========================== */
+const game = document.getElementById("game");
+const bike = document.getElementById("bike");
+const scoreEl = document.getElementById("score");
+const speedEl = document.getElementById("speed");
+const gameOverScreen = document.getElementById("gameOver");
+const finalScore = document.getElementById("finalScore");
+
+let bikeX = game.offsetWidth / 2 - 20;
+let speed = 4;
+let score = 0;
+let gameRunning = true;
+
+/* ==========================
+   MOVE BIKE
+========================== */
+function moveBike(dir) {
+    bikeX += dir * 30;
+    bikeX = Math.max(game.offsetWidth * 0.2, bikeX);
+    bikeX = Math.min(game.offsetWidth * 0.8 - 40, bikeX);
+    bike.style.left = bikeX + "px";
+}
+
+/* Keyboard */
+document.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft") moveBike(-1);
+    if (e.key === "ArrowRight") moveBike(1);
+});
+
+/* Touch */
+$("#leftBtn").on("touchstart", () => moveBike(-1));
+$("#rightBtn").on("touchstart", () => moveBike(1));
+
+/* ==========================
+   CREATE OBSTACLES
+========================== */
+function createObstacle() {
+    if (!gameRunning) return;
+
+    const obs = document.createElement("div");
+    obs.className = "obstacle";
+    obs.style.left = (Math.random() * 40 + 30) + "%";
+    game.appendChild(obs);
+
+    let y = -100;
+    const interval = setInterval(() => {
+        if (!gameRunning) {
+            clearInterval(interval);
+            obs.remove();
+            return;
+        }
+
+        y += speed;
+        obs.style.top = y + "px";
+
+        /* Collision */
+        const bikeRect = bike.getBoundingClientRect();
+        const obsRect = obs.getBoundingClientRect();
+
+        if (
+            obsRect.bottom > bikeRect.top &&
+            obsRect.top < bikeRect.bottom &&
+            obsRect.left < bikeRect.right &&
+            obsRect.right > bikeRect.left
+        ) {
+            endGame();
+            clearInterval(interval);
+        }
+
+        if (y > game.offsetHeight) {
+            obs.remove();
+            score += 10;
+            speed += 0.1;
+            scoreEl.textContent = score;
+            speedEl.textContent = Math.floor(speed * 15);
+            clearInterval(interval);
+        }
+    }, 20);
+}
+
+/* ==========================
+   GAME LOOP
+========================== */
+setInterval(createObstacle, 1500);
+
+/* ==========================
+   GAME OVER
+========================== */
+function endGame() {
+    gameRunning = false;
+    finalScore.textContent = score;
+    gameOverScreen.style.display = "block";
+}
+</script>
+
+</body>
+</html>
